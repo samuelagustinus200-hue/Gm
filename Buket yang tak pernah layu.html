@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Buket yang tak pernah layu</title>
+<meta name="claude:search" content="Buket lily dan mawar merah muda yang digambar dari puluhan ribu titik 3D memakai kode, berputar pelan dengan dua kupu-kupu biru. Geser untuk memutar, cubit atau scroll untuk zoom dan lihat tiap kelopak. Mirip visual point cloud atau pixel art 3D, bunga digital sebagai hadiah.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#000;--ink:#f1d9de;--soft:rgba(241,217,222,.62);--line:rgba(241,217,222,.32);--glass:rgba(0,0,0,.4);--ring:#f08aa8;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;--ink:#f1d9de;--soft:rgba(241,217,222,.62);--line:rgba(241,217,222,.32);--glass:rgba(0,0,0,.4)}}
+:root[data-theme="dark"]{--bg:#000;--ink:#f1d9de;--soft:rgba(241,217,222,.62);--line:rgba(241,217,222,.32);--glass:rgba(0,0,0,.4)}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;touch-action:none;font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+.top{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 20px);padding:0 28px;text-align:center}
+h1{margin:0 auto;max-width:18em;font:italic 400 clamp(26px,6.4vw,46px)/1.12 "Instrument Serif",Georgia,serif;text-wrap:balance;cursor:text}
+.bar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 24px}
+.bar p{margin:0;max-width:30em;text-align:center;font-size:13px;color:var(--soft)}
+.btns{display:flex;gap:10px}
+.cr{font-size:12px;letter-spacing:.04em;color:var(--soft)}
+button{font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:9px 20px;cursor:pointer;backdrop-filter:blur(6px)}
+button:focus-visible,h1:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="top"><h1 id="t" contenteditable="plaintext-only" spellcheck="false">Untuk kamu, bunga yang tak pernah layu</h1></div>
+<div class="bar">
+<p>Geser untuk memutar, cubit atau scroll untuk zoom. Ketuk kalimat di atas untuk menulis pesanmu sendiri.</p>
+<div class="btns"><button id="zb">Dekati</button><button id="rb">Ulang</button></div>
+<div class="cr">© 2026 SIAHAAN22</div>
+</div>
+<script>
+(()=>{
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function mb(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R=mb(22),CAP=90000;
+const X=new Float32Array(CAP),Y=new Float32Array(CAP),Z=new Float32Array(CAP),
+NX=new Float32Array(CAP),NY=new Float32Array(CAP),NZ=new Float32Array(CAP),
+SX=new Float32Array(CAP),SY=new Float32Array(CAP),SZ=new Float32Array(CAP),
+DL=new Float32Array(CAP),PH=new Float32Array(CAP),
+CR=new Uint8ClampedArray(CAP),CG=new Uint8ClampedArray(CAP),CB=new Uint8ClampedArray(CAP);
+let N=0;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,mix=(a,b,t)=>a+(b-a)*t;
+function add(x,y,z,nx,ny,nz,r,g,b,dl){
+  if(N>=CAP)return;
+  const l=Math.hypot(nx,ny,nz)||1,i=N++;
+  X[i]=x;Y[i]=y;Z[i]=z;NX[i]=nx/l;NY[i]=ny/l;NZ[i]=nz/l;
+  const th=R()*6.2832,c=R()*2-1,s=Math.sqrt(1-c*c),d=1.6+R()*2.8;
+  SX[i]=Math.cos(th)*s*d;SY[i]=c*d;SZ[i]=Math.sin(th)*s*d;
+  DL[i]=dl;CR[i]=r;CG[i]=g;CB[i]=b;PH[i]=R()<.035?R()*6.28+.1:0;
+}
+function basis(nx,ny,nz){let ux=nz,uz=-nx;const l=Math.hypot(ux,uz)||1;ux/=l;uz/=l;
+  return[ux,0,uz,ny*uz,nz*ux-nx*uz,-ny*ux,nx,ny,nz]}
+function put(B,c,lx,ly,lz,mx,my,mz,r,g,b,dl){
+  add(c[0]+lx*B[0]+ly*B[3]+lz*B[6],c[1]+lx*B[1]+ly*B[4]+lz*B[7],c[2]+lx*B[2]+ly*B[5]+lz*B[8],
+    mx*B[0]+my*B[3]+mz*B[6],mx*B[1]+my*B[4]+mz*B[7],mx*B[2]+my*B[5]+mz*B[8],r,g,b,dl);
+}
+/* mawar: kelopak spiral */
+const ROSE=[[205,112,128],[184,92,116],[222,190,168],[196,100,124],[232,206,186],[170,82,108]];
+function rose(c,B,Rr,pal,n,dl){
+  const turns=3.4+R()*1.4,rot=R()*6.28,pw=Rr*1.7/turns;
+  for(let i=0;i<n;i++){
+    const q=Math.pow(R(),.85),a=rot+q*turns*6.2832,w=R()-.5;
+    let r=Rr*(.08+.92*Math.pow(q,.8))+w*pw;
+    r*=1+.05*Math.sin(a*5);if(r<.01)r=.01*R();
+    const rr=r/Rr,z=Rr*(.6*Math.pow(1-q,1.15)+.1*rr*rr)-w*pw*.2;
+    const fr=(q*turns)%1,tone=(.5+.62*fr*fr+w*.3)*(.72+.28*Math.sqrt(q))*(fr<.07?.6:1);
+    const k=.22+.7*(1-q),j=tone*(.9+R()*.2);
+    put(B,c,r*Math.cos(a),r*Math.sin(a),z,Math.cos(a)*k,Math.sin(a)*k,1,pal[0]*j,pal[1]*j,pal[2]*j,dl+R()*.5);
+  }
+}
+/* lily: 6 kelopak melengkung + benang sari */
+function lily(c,B,L,n,dl){
+  const rot=R()*6.28,per=Math.floor(n/6);
+  for(let k=0;k<6;k++){
+    const o=k%2==0,a=rot+k*1.0472,len=L*(o?1:.9),W=L*(o?.38:.32),ca=Math.cos(a),sa=Math.sin(a);
+    for(let i=0;i<per;i++){
+      const u=Math.pow(R(),.85),v=R()*2-1,av=Math.abs(v);
+      const w=W*Math.pow(Math.sin(Math.PI*Math.pow(u,.9)),.85);
+      const ra=len*u,tg=v*w;
+      const z=len*(.36*u-.62*u*u)+v*v*w*.35+.018*len*Math.sin(u*20+k*2)*av*av;
+      const nr=-(.36-1.24*u),nt=-.7*v;
+      const m=Math.pow(1-av,1.2)*(.4+.6*Math.min(1,u*2.2));
+      let r=mix(252,226,m),g=mix(222,46,m),b=mix(236,128,m);
+      if(u<.14){const t=(1-u/.14)*.7;r=mix(r,225,t);g=mix(g,235,t);b=mix(b,150,t)}
+      let tone=.78+.3*u;if(av<.04)tone*=.82;
+      if(u>.12&&u<.72&&av<.8&&R()<.075){r=150;g=16;b=72;tone=1}
+      put(B,c,ra*ca-tg*sa,ra*sa+tg*ca,z,nr*ca-nt*sa,nr*sa+nt*ca,1,r*tone,g*tone,b*tone,dl+u*.4+R()*.4);
+    }
+  }
+  for(let k=0;k<6;k++){
+    const a=rot+.5+k*1.0472+(R()-.5)*.2,ca=Math.cos(a),sa=Math.sin(a);
+    for(let i=0;i<26;i++){const t=i/25,ra=L*.62*t;put(B,c,ra*ca,ra*sa,L*(.05+.34*t-.22*t*t),0,0,1,228,236,200,dl+.6)}
+    const ra=L*.62,z=L*.17;
+    for(let i=0;i<16;i++)put(B,c,ra*ca+(R()-.5)*L*.07,ra*sa+(R()-.5)*L*.07,z+(R()-.5)*L*.04,0,0,1,170+R()*30,70+R()*20,28,dl+.7);
+  }
+}
+/* susunan kubah bunga (sudut emas) */
+const NF=30;
+for(let k=0;k<NF;k++){
+  const t=(k+.5)/NF,ph=Math.acos(1-t*(1-Math.cos(1.3))),th=k*2.39996;
+  const nx=Math.sin(ph)*Math.cos(th),ny=Math.cos(ph),nz=Math.sin(ph)*Math.sin(th);
+  const lil=k%4==2,rd=lil?1.06:1,B=basis(nx,ny,nz),dl=1.5+R()*1.4;
+  if(lil)lily([nx*rd,ny*rd,nz*rd],B,.55,2500,dl);
+  else rose([nx,ny,nz],B,.27,ROSE[k%6],700,dl);
+}
+/* daun */
+for(let i=0;i<4500;i++){
+  const ph=Math.acos(1-R()*(1-Math.cos(1.5))),th=R()*6.28,rd=.84+R()*.12;
+  const nx=Math.sin(ph)*Math.cos(th),ny=Math.cos(ph),nz=Math.sin(ph)*Math.sin(th),g=.6+R()*.6;
+  add(nx*rd,ny*rd,nz*rd,nx,ny,nz,30*g,78*g,46*g,1.2+R()*.6);
+}
+/* kertas pembungkus berlipit */
+for(let i=0;i<14000;i++){
+  const h=Math.pow(R(),.95),a=R()*6.2832,y=-2+h*2.2;
+  let r=.1+.9*Math.pow(h,.95)+(h>.86?(h-.86)*.9:0);
+  const ph=13*a+2.5*h,pl=Math.sin(ph);
+  r*=1+.07*pl*Math.min(1,h*1.5);
+  const ca=Math.cos(a),sa=Math.sin(a),k=-.6*Math.cos(ph);
+  const tone=.66+.4*(.5+.5*pl)+(R()-.5)*.1+(h>.93?.12:0);
+  add(r*ca,y,r*sa,ca-sa*k,.45,sa+ca*k,238*tone,156*tone,184*tone,h*1.1+R()*.3);
+}
+/* pita */
+for(let i=0;i<900;i++){
+  const a=R()*6.2832,b=R()*6.2832,q=.25+.045*Math.cos(b);
+  add(q*Math.cos(a),-1.72+.045*Math.sin(b),q*Math.sin(a),Math.cos(b)*Math.cos(a),Math.sin(b),Math.cos(b)*Math.sin(a),246,240,234,.9+R()*.3);
+}
+for(let j=0;j<2;j++){const s=j?1:-1;
+  for(let i=0;i<450;i++){const t=R()*6.2832,e=1+(R()-.5)*.14;
+    add(s*(.2+.17*Math.cos(t)*e),-1.62+.11*Math.sin(t)*e,.28+(R()-.5)*.05,0,.2,1,246,240,234,.9+R()*.3)}
+  for(let i=0;i<200;i++){const t=R();
+    add(s*(.03+.14*t),-1.72-.33*t,.28+.02*t+(R()-.5)*.05,0,.2,1,240,232,226,.9+R()*.3)}
+}
+/* kupu-kupu: titik sayap lokal */
+const BN=180,BX=new Float32Array(BN),BY=new Float32Array(BN),BD=new Float32Array(BN);
+for(let i=0;i<BN;i++){
+  const a=R()*6.2832,d=Math.sqrt(R()),f=i<110;
+  BX[i]=1.4*(f?.03+.075*d*Math.cos(a):-.045+.055*d*Math.cos(a));
+  BY[i]=Math.abs(1.4*(f?.08+.1*d*Math.sin(a):.055+.065*d*Math.sin(a)));
+  BD[i]=d;
+}
+
+/* render */
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+let W,H,cell,gw,gh,img,buf,zb;
+function resize(){
+  W=innerWidth;H=innerHeight;cell=W>700?4:3;
+  gw=Math.ceil(W/cell);gh=Math.ceil(H/cell);cv.width=gw;cv.height=gh;
+  img=cx.createImageData(gw,gh);buf=new Uint32Array(img.data.buffer);zb=new Float32Array(gw*gh);
+}
+addEventListener('resize',resize);resize();
+function splat(px,py,dp,col,s){
+  const x0=(px-s/2+.5)|0,y0=(py-s/2+.5)|0;
+  for(let y=y0;y<y0+s;y++){if(y<0||y>=gh)continue;const row=y*gw;
+    for(let x=x0;x<x0+s;x++){if(x<0||x>=gw)continue;const k=row+x;if(dp<zb[k]){zb[k]=dp;buf[k]=col}}}
+}
+const pack=(r,g,b)=>0xff000000|((b>255?255:b|0)<<16)|((g>255?255:g|0)<<8)|(r>255?255:r|0);
+let yaw=.6,pitch=.18,zoom=1,zT=1,T=reduce?10:0,last=performance.now(),drag=false;
+const Dc=8;
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,(now-last)/1000||.016);last=now;T+=dt;
+  if(!drag&&!reduce)yaw+=dt*.32;
+  zoom+=(zT-zoom)*Math.min(1,dt*8);
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const sc=Math.min(W*.4,H*.25)*zoom/cell,fy=mix(-.45,.3,clamp((zoom-1)/1.5,0,1));
+  const ccx=gw/2,ccy=gh*.5,sz=Math.max(2,Math.round(1.7*zoom));
+  buf.fill(0xff000000);zb.fill(1e9);
+  for(let i=0;i<N;i++){
+    let e=(T-DL[i])/1.5;e=e<0?0:e>1?1:e;const o=(1-e)*(1-e)*(1-e);
+    const x=X[i]+SX[i]*o,y=Y[i]+SY[i]*o,z=Z[i]+SZ[i]*o;
+    const x1=x*cy+z*sy,z1=-x*sy+z*cy,y2=y*cp-z1*sp,z2=y*sp+z1*cp;
+    const dp=Dc-z2;if(dp<.5)continue;
+    const f=sc*Dc/dp,px=ccx+x1*f,py=ccy-(y2-fy)*f;
+    if(px<-sz||px>gw+sz||py<-sz||py>gh+sz)continue;
+    const n1x=NX[i]*cy+NZ[i]*sy,n1z=-NX[i]*sy+NZ[i]*cy,n2y=NY[i]*cp-n1z*sp,n2z=NY[i]*sp+n1z*cp;
+    const lam=-.35*n1x+.55*n2y+.76*n2z,sh=.4+.85*(lam>0?lam:0);
+    let r=CR[i]*sh,g=CG[i]*sh,b=CB[i]*sh;
+    if(PH[i]&&Math.sin(T*3+PH[i]*7)>.96){r=g=b=255}
+    if(o>0){const w=o*.85;r+=(255-r)*w;g+=(255-g)*w;b+=(255-b)*w}
+    splat(px,py,dp,pack(r,g,b),o>.3?1:sz);
+  }
+  if(T>3.2){
+    const gr=Math.min(1,(T-3.2)/1);
+    for(let j=0;j<2;j++){
+      const sg=j?-1:1,th=T*.55*sg+j*3,rho=1.5+.25*Math.sin(T*.7+j*2),py0=.55+.55*Math.sin(T*.5+j*1.7);
+      const bx=rho*Math.cos(th),bz=rho*Math.sin(th),fx=-Math.sin(th)*sg,fz=Math.cos(th)*sg;
+      const sx=fz,sz2=-fx,fl=.2+.95*Math.sin(T*13+j*2),cf=Math.cos(fl),sf=Math.sin(fl);
+      for(let i=0;i<BN+6;i++){
+        const body=i>=BN,wx=body?(i-BN-2.5)*.03*gr:BX[i]*gr,wy=body?0:BY[i]*gr,d=body?1:BD[i];
+        for(let sd=-1;sd<=1;sd+=2){
+          if(body&&sd>0)break;
+          const x=bx+fx*wx+sx*cf*sd*wy,y=py0+sf*wy,z=bz+fz*wx+sz2*cf*sd*wy;
+          const x1=x*cy+z*sy,z1=-x*sy+z*cy,y2=y*cp-z1*sp,z2=y*sp+z1*cp,dp=Dc-z2;
+          const f=sc*Dc/dp,px=ccx+x1*f,py=ccy-(y2-fy)*f,q=d*d;
+          const col=body?pack(30,30,50):j?pack(mix(130,25,q),mix(215,60,q),mix(255,140,q)):pack(mix(95,15,q),mix(170,40,q),mix(255,120,q));
+          splat(px,py,dp-.3,col,sz);
+        }
+      }
+    }
+  }
+  cx.putImageData(img,0,0);
+}
+requestAnimationFrame(frame);
+
+/* kontrol */
+const ptrs=new Map();let pd=0;
+const dist=()=>{const [a,b]=[...ptrs.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1};
+addEventListener('pointerdown',e=>{
+  if(e.target.closest('button,h1'))return;
+  ptrs.set(e.pointerId,[e.clientX,e.clientY]);drag=true;if(ptrs.size==2)pd=dist();
+});
+addEventListener('pointermove',e=>{
+  const p=ptrs.get(e.pointerId);if(!p)return;
+  if(ptrs.size==1){yaw+=(e.clientX-p[0])*.008;pitch=clamp(pitch+(e.clientY-p[1])*.005,-.3,.9)}
+  p[0]=e.clientX;p[1]=e.clientY;
+  if(ptrs.size==2){const d=dist();zT=clamp(zT*d/pd,.8,4.2);pd=d}
+});
+const up=e=>{ptrs.delete(e.pointerId);if(!ptrs.size)drag=false};
+addEventListener('pointerup',up);addEventListener('pointercancel',up);
+addEventListener('wheel',e=>{e.preventDefault();zT=clamp(zT*Math.exp(-e.deltaY*.0015),.8,4.2)},{passive:false});
+const zb2=document.getElementById('zb');
+zb2.onclick=()=>{const far=zT>2;zT=far?1:3.2;zb2.textContent=far?'Dekati':'Jauhi'};
+document.getElementById('rb').onclick=()=>{T=0};
+document.getElementById('t').addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();e.target.blur()}});
+})();
+</script>
+</body>
+</html>
