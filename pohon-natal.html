@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Pohon Natal dari Kode</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0d12;--ink:#e9efe6;--soft:rgba(233,239,230,.62);--line:rgba(233,239,230,.28);--glass:rgba(11,13,18,.6);--ring:#ffd27a;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+[hidden]{display:none!important}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;touch-action:none;font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.top{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 16px);text-align:center;padding:0 24px;pointer-events:none}
+h1{margin:0;font:italic 400 clamp(24px,6vw,42px)/1.1 "Instrument Serif",Georgia,serif;cursor:text;pointer-events:auto;display:inline-block}
+#gs{margin-top:8px;display:inline-block;font-size:13px;padding:4px 14px;border:1px solid var(--line);border-radius:999px;background:var(--glass);color:var(--ring)}
+#pv{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 12px);width:88px;border-radius:10px;overflow:hidden;border:1px solid var(--line);transform:scaleX(-1);z-index:2;background:#000}
+#pv video{display:block;width:100%;height:auto}
+#pv canvas{position:absolute;inset:0;width:100%;height:100%}
+.bar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 18px}
+.bar p{margin:0;max-width:32em;text-align:center;font-size:12.5px;color:var(--soft)}
+.btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+button{font:inherit;font-size:14px;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:8px 15px;cursor:pointer;backdrop-filter:blur(6px)}
+button:focus-visible,h1:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+.cr{font-size:12px;letter-spacing:.04em;color:var(--soft)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="pv" hidden><video id="v" playsinline muted></video><canvas id="ov"></canvas></div>
+<div class="top"><h1 id="t" contenteditable="plaintext-only" spellcheck="false">Selamat Natal</h1><br><div id="gs" hidden></div></div>
+<div class="bar">
+<p id="hn">Geser untuk memutar, cubit atau scroll untuk zoom. Nyalakan kamera supaya pohon bisa dikendalikan dengan gerakan tangan.</p>
+<div class="btns"><button id="bk">Kamera tangan</button><button id="bl">Lampu</button><button id="bg">Hadiah</button><button id="bd">Rusa</button><button id="bs">Salju</button><button id="br">Ulang</button></div>
+<div class="cr">© 2026 SIAHAAN22</div>
+</div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const mb=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const R=mb(1224),CAP=70000,TAU=6.2832,Dc=9;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,mix=(a,b,t)=>a+(b-a)*t;
+const mk=()=>new Float32Array(CAP);
+const X=mk(),Y=mk(),Z=mk(),NX=mk(),NY=mk(),NZ=mk(),TH=mk(),PH=mk();
+const CR=new Uint8ClampedArray(CAP),CG=new Uint8ClampedArray(CAP),CB=new Uint8ClampedArray(CAP),K=new Uint8Array(CAP),GR=new Uint8Array(CAP);
+let N=0;
+function add(x,y,z,nx,ny,nz,r,g,b,k,gr,h,ph){
+  if(N>=CAP)return;const l=Math.hypot(nx,ny,nz)||1,i=N++;
+  X[i]=x;Y[i]=y;Z[i]=z;NX[i]=nx/l;NY[i]=ny/l;NZ[i]=nz/l;CR[i]=r;CG[i]=g;CB[i]=b;K[i]=k;GR[i]=gr;TH[i]=h;PH[i]=ph||0;
+}
+/* kind: 0 daun, 1 putih, 2 tanah, 3 bola, 4 batang, 5 hadiah, 6 pita, 7 lampu, 8 salju, 9 bintang latar, 10 rusa, 11 bintang puncak
+   grup: 0 pertumbuhan, 1 lampu, 2 hadiah */
+const hy=y=>clamp(.08+.9*(y+1.2)/4.1,.08,.99);
+const ORN=[[220,32,48],[220,32,48],[226,44,62],[240,190,70],[70,120,240]];
+const BUL=[[255,60,70],[255,200,60],[80,255,120],[70,150,255],[255,90,230],[90,240,255]];
+const NT=7;
+for(let i=0;i<NT;i++){
+  const yb=-1+i*.52,hh=.95-.05*i,rb=1.55*(1-i*.125),n=Math.round(2000*rb*Math.hypot(hh,rb));
+  for(let j=0;j<n;j++){
+    const t=Math.pow(R(),.55),a=R()*TAU,ca=Math.cos(a),sa=Math.sin(a);
+    let rr=rb*t*(.94+.06*R()),y=yb+hh*(1-t)-.1*t*t*t;
+    if(t>.7){const s=Math.sin(a*9+i*2);rr*=1+.07*s;y-=.14*(t-.7)/.3*(.5+.5*s)}
+    const g=.8+.4*R(),lt=Math.pow(t,3)*.6,sn=t>.55&&R()<.045;
+    add(rr*ca,y,rr*sa,ca*hh,rb,sa*hh,sn?235:mix(20,105,lt)*g,sn?245:mix(88,190,lt)*g,sn?255:mix(46,115,lt)*g,0,0,hy(y),0);
+  }
+  for(let j=0;j<n/5;j++){const a=R()*TAU,rr=rb*Math.sqrt(R())*.95,y=yb-.1;add(rr*Math.cos(a),y,rr*Math.sin(a),0,-1,0,14,56,32,0,0,hy(y),0)}
+  for(let j=0;j<7;j++){
+    const t=.45+.5*R(),a=R()*TAU,ca=Math.cos(a),sa=Math.sin(a),rr=rb*t+.03,y=yb+hh*(1-t)-.1*t*t*t,c=ORN[(R()*5)|0];
+    for(let m=0;m<6;m++)add(rr*ca+(R()-.5)*.1,y+(R()-.5)*.1,rr*sa+(R()-.5)*.1,ca,.3,sa,m?c[0]:255,m?c[1]:215,m?c[2]:215,3,0,hy(y),0);
+  }
+  for(let rg=0;rg<2;rg++)for(let m=0;m<24;m++){
+    const a=m/24*TAU+rg*.13,s=Math.sin(a*9+i*2),cc=BUL[(m+i+rg*3)%6],th=.02+.95*(i+a/TAU)/NT,ph=R()*6.28;
+    const rr=rg?rb*.72+.03:rb*(1+.07*s)+.03,y=rg?yb+hh*.28-.04:yb-.1-.14*(.5+.5*s)+.03;
+    for(let q=0;q<2;q++)add(rr*Math.cos(a),y+q*.025,rr*Math.sin(a),0,0,0,cc[0],cc[1],cc[2],7,1,th,ph);
+  }
+}
+for(let j=0;j<500;j++){const a=R()*TAU,g=.8+.4*R();add(.17*Math.cos(a),-1.55+R()*.45,.17*Math.sin(a),Math.cos(a),0,Math.sin(a),96*g,56*g,40*g,4,0,.05,0)}
+for(let tr=0,c=0;c<9000&&tr<60000;tr++){
+  const r=3.4*Math.sqrt(R()),a=R()*TAU,p=Math.sin(r*8)+.7*Math.sin(r*5+a*6)+.5*Math.sin(a*4+r*3);
+  if(p<.5)continue;c++;const fd=1-r/3.8;
+  add(r*Math.cos(a),-1.55,r*Math.sin(a),0,0,0,200*fd,170*fd,100*fd,2,0,.02+r*.012,0);
+}
+/* hadiah: titik lokal kubus satuan */
+const GP=[];
+for(let f=0;f<6;f++)for(let j=0;j<44;j++){
+  const u=R()-.5,v=R()-.5,ax=f>>1,sg=f&1?.5:-.5,p=[0,0,0],nm=[0,0,0];
+  p[ax]=sg;nm[ax]=sg*2;p[(ax+1)%3]=u;p[(ax+2)%3]=v;
+  GP.push([p[0],p[1],p[2],nm[0],nm[1],nm[2],Math.abs(u)<.09||Math.abs(v)<.09?1:0]);
+}
+for(let j=0;j<16;j++){const a=j/16*TAU;GP.push([Math.cos(a)*.16,.56+Math.abs(Math.sin(a*2))*.1,Math.sin(a)*.16,0,1,0,1])}
+const BOX=[[1.5,.6,.5,.45,.5,.4,0],[-1.2,1.3,.42,.38,.42,1.1,1],[.2,-1.7,.55,.5,.5,.2,2],[-1.6,-.7,.4,.3,.4,2,3],[1,-1.4,.36,.34,.36,.7,4],[-.4,1.8,.46,.32,.46,.3,5]];
+const GC=[[200,40,50],[40,160,90],[60,100,220],[200,60,170],[230,170,40],[40,170,180]];
+const ST=new Float32Array(510);for(let i=0;i<510;i++)ST[i]=R();
+const SN=new Float32Array(1400);for(let s=0;s<280;s++){SN[s*5]=(R()-.5)*7;SN[s*5+1]=(R()-.5)*7;SN[s*5+2]=R()*5;SN[s*5+3]=.35+R()*.5;SN[s*5+4]=R()*6.28}
+
+/* layar */
+const cv=$('c'),cx=cv.getContext('2d',{alpha:false}),vid=$('v'),OV=$('ov'),oc=OV.getContext('2d');
+let W,H,cw,ch,gw,gh,zb,kd,col;
+function resize(){
+  W=innerWidth;H=innerHeight;const dpr=Math.min(devicePixelRatio||1,2);
+  cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+  cw=clamp(Math.round(W/64),5,8);ch=Math.round(cw/.6);gw=Math.ceil(W/cw);gh=Math.ceil(H/ch);
+  zb=new Float32Array(gw*gh);kd=new Uint8Array(gw*gh);col=new Uint16Array(gw*gh);
+  cx.font='bold '+ch+'px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';cx.textBaseline='top';
+}
+addEventListener('resize',resize);resize();
+const q4=v=>v>255?15:v<0?0:v>>4,pk=(r,g,b)=>(q4(r)<<8)|(q4(g)<<4)|q4(b);
+let cyw=1,syw=0,cpt=1,spt=0,sc=100,fy=.55,SW=1,PX=0,PY=0,PD=0,PF=0;
+function pj(x,y,z){
+  const x1=x*cyw+z*syw,z1=-x*syw+z*cyw,y2=y*cpt-z1*spt,z2=y*spt+z1*cpt;
+  PD=Dc-z2;PF=sc*Dc/PD;PX=(W/2+x1*PF)/cw;PY=(H*.46-(y2-fy)*PF)/ch;
+}
+function plot(x,y,z,nx,ny,nz,r,g,b,k){
+  pj(x,y,z);if(PD<.5||PX<0||PY<0)return;
+  const gx=PX|0,gy=PY|0;let sh=1;
+  if(nx||ny||nz){const n1x=nx*cyw+nz*syw,n1z=-nx*syw+nz*cyw,n2y=ny*cpt-n1z*spt,n2z=ny*spt+n1z*cpt,l=-.4*n1x+.6*n2y+.7*n2z;sh=.34+.95*(l>0?l:0)}
+  const c=pk(r*sh,g*sh,b*sh);
+  for(let dy=0;dy<SW;dy++){const yy=gy+dy;if(yy>=gh)break;
+    for(let dx=0;dx<SW;dx++){const xx=gx+dx;if(xx>=gw)break;const i=yy*gw+xx;if(PD<zb[i]){zb[i]=PD;kd[i]=k+1;col[i]=c}}}
+}
+function cset(gx,gy,k,r,g,b){gx|=0;gy|=0;if(gx<0||gx>=gw||gy<0||gy>=gh)return;const i=gy*gw+gx;zb[i]=0;kd[i]=k+1;col[i]=pk(r,g,b)}
+const FOL=["`'",".:","^;","^+","AV","A#","#%"];
+function chr(k,l,i){
+  const h=Math.imul(i,2654435761)>>>31;
+  switch(k){
+    case 0:return FOL[Math.min(6,(l*9)|0)][h];
+    case 1:return h?'*':'=';
+    case 2:return l>.4?'=':'-';
+    case 3:return h?'O':'@';
+    case 4:case 5:return h?'#':'%';
+    case 6:return h?'+':'|';
+    case 7:return '@';
+    case 8:return h?'*':'.';
+    case 9:return h?'+':'.';
+    case 10:return h?'#':'o';
+    default:return h?'*':'+';
+  }
+}
+const STY={};
+function deer(s,T){
+  pj(0,-.2,0);
+  const U=sc/cw*.1*s,V=sc/ch*.1*s,ox=PX+sc/cw*.12-4*U,fy0=PY,bob=Math.abs(Math.sin(T*5))*.15;
+  const dot=(x,y,c)=>cset(ox+x*U,fy0-(y+4.5+bob)*V,10,c[0],c[1],c[2]);
+  const w=[238,242,255],seg=(a,b,c,d)=>{for(let t=0;t<=1;t+=.08)dot(a+(c-a)*t,b+(d-b)*t,w)};
+  for(let a=0;a<=7.8;a+=.3)for(let b=-1.6;b<=1.6;b+=.3)if(((a-4)/3.8)**2+(b/1.6)**2<=1)dot(a,b,w);
+  [[1,0],[2.2,2.6],[5.8,1.3],[7,3.9]].forEach(([lx,p])=>{const sw=Math.sin(T*5+p)*1.1;for(let t=0;t<=1;t+=.1)dot(lx+sw*t,-1.2-3.3*t,w)});
+  seg(7.2,1,9.2,3.9);seg(7.6,.4,9.6,3.4);seg(9.2,3.9,11.2,3.4);seg(9.4,4.3,9,7.4);seg(9.2,5.6,8,6.6);seg(9.1,6.5,10.2,7.7);seg(10,4.3,10.8,7.2);seg(.2,1.2,-.7,2.1);
+  dot(11.4,3.3,[255,70,70]);
+}
+function star(a,T){
+  pj(0,2.95,0);const pu=.8+.2*Math.sin(T*4);
+  cset(PX,PY,11,255,244,190);
+  for(let d=1;d<=6*a;d++){const f=(1-d/7)*pu;cset(PX+d,PY,11,255*f,225*f,140*f);cset(PX-d,PY,11,255*f,225*f,140*f)}
+  for(let d=1;d<=4*a;d++){const f=(1-d/5)*pu;cset(PX,PY+d,11,255*f,225*f,140*f);cset(PX,PY-d,11,255*f,225*f,140*f)}
+  for(let d=1;d<=2*a;d++){const f=(1-d/3)*pu*.8;for(const[sx,sy]of[[1,1],[-1,1],[1,-1],[-1,-1]])cset(PX+sx*d,PY+sy*d,11,255*f,225*f,140*f)}
+}
+
+/* keadaan */
+const LVL=[0,0,0],TGT=[0,0,0];
+let T=0,yaw=.6,pitch=.42,zoom=1,zT=1,drag=false,auto=true,t0=0,gS=-1,DT=0,DL=0,SL=.3,SLT=.3,last=performance.now();
+if(reduce){LVL[0]=LVL[1]=1;LVL[2]=6;TGT[0]=TGT[1]=1;TGT[2]=6;DT=DL=1;auto=false}
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,(now-last)/1000||.016);last=now;T+=dt;
+  if(!drag&&!reduce)yaw+=dt*.28;
+  zoom+=(zT-zoom)*Math.min(1,dt*8);
+  if(camOn)track(dt);
+  if(auto){
+    const a=T-t0;TGT[0]=a>.5?1:0;if(LVL[0]>.9)TGT[1]=1;
+    if(LVL[1]>.8){if(gS<0)gS=T;TGT[2]=Math.min(6,((T-gS)/.7|0)+1)}
+    if(LVL[2]>=6)DT=1;
+  }
+  const stp=(i,r)=>{const d=TGT[i]-LVL[i],m=r*dt;LVL[i]+=d>m?m:d<-m?-m:d};
+  stp(0,.16);stp(1,.4);stp(2,4);
+  DL+=clamp(DT-DL,-dt*1.5,dt*1.5);SL+=(SLT-SL)*Math.min(1,dt*2);
+  cyw=Math.cos(yaw);syw=Math.sin(yaw);cpt=Math.cos(pitch);spt=Math.sin(pitch);
+  sc=Math.min(W*.31,H*.19)*zoom;fy=mix(.55,1.6,clamp((zoom-1)/1.4,0,1));SW=zoom>1.5?2:1;
+  zb.fill(1e9);kd.fill(0);
+  for(let s=0;s<510;s+=3){
+    const i=((ST[s+1]*gh)|0)*gw+((ST[s]*gw)|0),v=(110+130*(.45+.55*Math.sin(T*(.8+ST[s+2]*2)+ST[s+2]*40)))|0;
+    if(9e8<zb[i]){zb[i]=9e8;kd[i]=10;col[i]=pk(v,v,v+12)}
+  }
+  const P=LVL[0];
+  for(let i=0;i<N;i++){
+    const lv=LVL[GR[i]],h=TH[i];if(lv<h)continue;
+    let r=CR[i],g=CG[i],b=CB[i];const k=K[i];
+    if(k==7){const pu=.55+.45*Math.sin(T*3+PH[i]);r*=pu;g*=pu;b*=pu}
+    if(lv-h<.04&&GR[i]<2){r=g=b=255}
+    plot(X[i],Y[i],Z[i],NX[i],NY[i],NZ[i],r,g,b,k);
+  }
+  if(P>.03&&P<.995){
+    const yy=-1.2+(P-.08)/.9*4.1,rr=Math.max(0,1.45*(2.8-yy)/3.8)*1.08+.18;
+    for(let m=0;m<150;m++){const a=m/150*TAU+T*2;plot(rr*Math.cos(a),yy,rr*Math.sin(a),0,0,0,235,245,255,1)}
+  }
+  for(let b=0;b<6;b++){
+    const p=clamp(LVL[2]-b,0,1);if(p<=0)continue;
+    const bx=BOX[b],w=bx[2],h=bx[3],d=bx[4],rot=bx[5],bc=GC[bx[6]],s=p<1?1+2.70158*Math.pow(p-1,3)+1.70158*Math.pow(p-1,2):1,cr=Math.cos(rot),sr=Math.sin(rot);
+    for(let j=0;j<GP.length;j++){
+      const q=GP[j],lx=q[0]*w*s,ly=(q[1]+.5)*h*s,lz=q[2]*d*s,rib=q[6];
+      plot(bx[0]+lx*cr+lz*sr,-1.55+ly,bx[1]-lx*sr+lz*cr,q[3]*cr+q[5]*sr,q[4],-q[3]*sr+q[5]*cr,rib?255:bc[0],rib?222:bc[1],rib?140:bc[2],rib?6:5);
+    }
+  }
+  const ns=(280*SL)|0;
+  for(let s=0;s<ns;s++){const o=s*5;plot(SN[o]+Math.sin(T*.8+SN[o+4])*.12,3.3-((SN[o+2]+T*SN[o+3])%5),SN[o+1],0,0,0,225,232,255,8)}
+  if(P>.97)star(Math.min(1,(P-.97)/.03),T);
+  if(DL>.02)deer(DL,T);
+  cx.fillStyle='#0b0d12';cx.fillRect(0,0,W,H);
+  let ls='';
+  for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){
+    const i=gy*gw+gx,k=kd[i];if(!k)continue;
+    const c=col[i];if(!c)continue;
+    const l=((c>>8)*.3+((c>>4)&15)*.59+(c&15)*.11)/15,s=STY[c]||(STY[c]=`rgb(${(c>>8)*17},${((c>>4)&15)*17},${(c&15)*17})`);
+    if(s!==ls){cx.fillStyle=s;ls=s}
+    cx.fillText(chr(k-1,l,i),gx*cw,gy*ch);
+  }
+}
+requestAnimationFrame(frame);
+
+/* kamera dan gestur tangan (MediaPipe) */
+let hl=null,camOn=false,stream=null,gest=-1,cand=-1,cn=0,lvt=-1,gT=0;
+const NAMA={5:'Tumbuh',2:'Lampu',3:'Hadiah',1:'Rusa',4:'Salju',0:'Diam'};
+const CON=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const HINT0=$('hn').textContent,HINT1='Lima jari menumbuhkan pohon, dua jari menyalakan lampu, tiga jari atau dua tangan memunculkan hadiah, satu jari memanggil rusa, empat jari mengundang salju.';
+function fingers(l){
+  const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z-b.z)*.5),w=l[0];let n=0;
+  for(const[t,p]of[[8,6],[12,10],[16,14],[20,18]])if(d(l[t],w)>d(l[p],w)*1.1)n++;
+  if(d(l[4],l[17])>d(l[3],l[17])*1.15)n++;
+  return n;
+}
+function drawLM(L){
+  const w=OV.width=vid.videoWidth||320,h=OV.height=vid.videoHeight||240;
+  oc.strokeStyle='rgba(255,255,255,.75)';oc.fillStyle='#ffd27a';oc.lineWidth=2;
+  for(const l of L){
+    for(const[a,b]of CON){oc.beginPath();oc.moveTo(l[a].x*w,l[a].y*h);oc.lineTo(l[b].x*w,l[b].y*h);oc.stroke()}
+    for(const p of l){oc.beginPath();oc.arc(p.x*w,p.y*h,3,0,TAU);oc.fill()}
+  }
+}
+function onGest(g){$('gs').textContent=g<0?'Tunjukkan tanganmu':NAMA[g];if(g==1)DT=DT?0:1}
+function track(dt){
+  if(hl&&vid.readyState>=2&&vid.currentTime!==lvt){
+    lvt=vid.currentTime;
+    const L=hl.detectForVideo(vid,performance.now()).landmarks||[];
+    drawLM(L);
+    const g=L.length>1?3:L.length==1?fingers(L[0]):-1;
+    if(g===cand)cn++;else{cand=g;cn=1}
+    if(cn>=4&&g!==gest){gest=g;onGest(g)}
+  }
+  TGT[0]=gest==5?1:LVL[0];TGT[1]=gest==2?1:LVL[1];
+  if(gest==3){gT-=dt;if(gT<=0){TGT[2]=Math.min(6,Math.round(TGT[2])+1);gT=.9}}
+  SLT=gest==4?1:.3;
+}
+async function camStart(){
+  const gs=$('gs');gs.hidden=false;gs.textContent='Menyalakan kamera…';
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480},audio:false});
+    vid.srcObject=stream;await vid.play();$('pv').hidden=false;gs.textContent='Memuat model tangan…';
+    if(!hl){
+      const M='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+      const {FilesetResolver,HandLandmarker}=await import(M+'/vision_bundle.mjs');
+      const fs=await FilesetResolver.forVisionTasks(M+'/wasm');
+      const opt=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},runningMode:'VIDEO',numHands:2});
+      try{hl=await HandLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){hl=await HandLandmarker.createFromOptions(fs,opt('CPU'))}
+    }
+    camOn=true;auto=false;gest=cand=-1;TGT[0]=LVL[0];TGT[1]=LVL[1];TGT[2]=Math.round(LVL[2]);
+    $('bk').textContent='Matikan kamera';$('hn').textContent=HINT1;gs.textContent='Tunjukkan tanganmu';
+  }catch(e){
+    camStop();gs.hidden=false;gs.textContent='Kamera atau model tidak bisa dimuat di sini, pakai tombol saja';
+  }
+}
+function camStop(){
+  camOn=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
+  $('pv').hidden=true;$('gs').hidden=true;$('bk').textContent='Kamera tangan';$('hn').textContent=HINT0;SLT=.3;
+}
+$('bk').onclick=()=>camOn?camStop():camStart();
+
+/* tombol */
+const manual=()=>{auto=false;if(TGT[0]<1)TGT[0]=1};
+$('bl').onclick=()=>{manual();TGT[1]=TGT[1]>.5?0:1};
+$('bg').onclick=()=>{manual();TGT[2]=TGT[2]>=6?0:Math.round(TGT[2])+1};
+$('bd').onclick=()=>{DT=DT?0:1};
+$('bs').onclick=()=>{SLT=SLT>.5?.3:1};
+$('br').onclick=()=>{LVL.fill(0);TGT.fill(0);DL=0;DT=0;auto=true;t0=T;gS=-1};
+
+/* gerak */
+const ptrs=new Map();let pd=0;
+const dist=()=>{const[a,b]=[...ptrs.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1};
+addEventListener('pointerdown',e=>{
+  if(e.target.closest('button,h1,#pv'))return;
+  ptrs.set(e.pointerId,[e.clientX,e.clientY]);drag=true;if(ptrs.size==2)pd=dist();
+});
+addEventListener('pointermove',e=>{
+  const p=ptrs.get(e.pointerId);if(!p)return;
+  if(ptrs.size==1){yaw+=(e.clientX-p[0])*.008;pitch=clamp(pitch+(e.clientY-p[1])*.004,.05,.95)}
+  p[0]=e.clientX;p[1]=e.clientY;
+  if(ptrs.size==2){const d=dist();zT=clamp(zT*d/pd,.85,2.4);pd=d}
+});
+const up=e=>{ptrs.delete(e.pointerId);if(!ptrs.size)drag=false};
+addEventListener('pointerup',up);addEventListener('pointercancel',up);
+addEventListener('wheel',e=>{e.preventDefault();zT=clamp(zT*Math.exp(-e.deltaY*.0015),.85,2.4)},{passive:false});
+$('t').addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();e.target.blur()}});
+})();
+</script>
+</body>
+</html>
